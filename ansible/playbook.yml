@@ -1,0 +1,112 @@
+---
+# playbook.yml — Configure an Amazon Linux 2023 EC2 instance to run the
+# TNZ TN3270 emulator (zti).
+#
+# Installs directly from the latest commit on the main branch of:
+#   https://github.com/phnorwood/tnz
+#
+# The repo has no published releases or tags, so we install via pip's VCS
+# support.  The [full] extra pulls in ebcdic automatically.
+#
+# Safe to re-run (idempotent): dnf tasks only act when needed; the pip task
+# uses `state: forcereinstall` so the HEAD of main is always fetched on each
+# run — change to `state: present` if you want to pin to a one-time install.
+
+- name: Install and verify TNZ TN3270 emulator from GitHub
+  hosts: tnz_host
+  become: true   # package installs require root
+
+  vars:
+    tnz_repo: "git+https://github.com/phnorwood/tnz.git@main"
+    # The [full] extra installs the optional `ebcdic` package, which is
+    # required on non-z/OS platforms for correct EBCDIC code page handling.
+    tnz_pip_spec: "tnz[full] @ {{ tnz_repo }}"
+
+  tasks:
+
+    # ------------------------------------------------------------------
+    # 1. System updates
+    # ------------------------------------------------------------------
+    - name: Update all system packages to latest
+      ansible.builtin.dnf:
+        name: "*"
+        state: latest
+        update_cache: true
+      # Can take a few minutes on first run.
+
+    # ------------------------------------------------------------------
+    # 2. System packages needed to build and install from git
+    #    • python3 / python3-pip — runtime + package manager
+    #    • git — required by pip's VCS install (git+https://...)
+    #    • python3-devel + gcc — in case any pip dep needs to compile C ext.
+    # ------------------------------------------------------------------
+    - name: Install Python 3, pip, git, and build tools
+      ansible.builtin.dnf:
+        name:
+          - python3
+          - python3-pip
+          - git
+          - python3-devel
+          - gcc
+        state: present
+
+    # ------------------------------------------------------------------
+    # 3. Install tnz[full] from the phnorwood/tnz main branch
+    #
+    #    pip resolves the [full] extra → installs ebcdic automatically.
+    #    versioningit (the build backend's version tool) reads the git log
+    #    to set a dev version string — this is normal when there are no tags.
+    #
+    #    state: forcereinstall ensures the latest main-branch commit is
+    #    always installed on every playbook run.  Switch to `present` if
+    #    you want a one-time install that skips reinstallation.
+    # ------------------------------------------------------------------
+    - name: Install tnz[full] from GitHub (phnorwood/tnz@main)
+      ansible.builtin.pip:
+        name: "{{ tnz_pip_spec }}"
+        executable: pip3
+        state: forcereinstall
+      # The git clone is ephemeral — pip clones into a temp dir, builds the
+      # wheel, installs it, then discards the clone.
+
+    # ------------------------------------------------------------------
+    # 4. Verify: confirm `zti` entry point was installed and is on PATH
+    # ------------------------------------------------------------------
+    - name: Verify zti command is available
+      ansible.builtin.command:
+        cmd: which zti
+      register: zti_check
+      changed_when: false   # read-only probe — never marks as "changed"
+      failed_when: zti_check.rc != 0
+
+    # ------------------------------------------------------------------
+    # 5. Print installed version and usage instructions
+    # ------------------------------------------------------------------
+    - name: Get installed tnz version
+      ansible.builtin.command:
+        cmd: pip3 show tnz
+      register: tnz_info
+      changed_when: false
+
+    - name: Print installation success message
+      ansible.builtin.debug:
+        msg: |
+          ============================================================
+          TNZ TN3270 emulator installed successfully!
+
+          Source  : https://github.com/phnorwood/tnz (branch: main)
+          zti     : {{ zti_check.stdout }}
+
+          {{ tnz_info.stdout }}
+
+          Usage:
+            1. SSH into this host as ec2-user
+            2. Run:  zti
+            3. Inside zti, connect to a mainframe:
+                 goto <hostname-or-ip>:<port>
+               Example:
+                 goto mymainframe.example.com:23
+
+          Note: zti is an interactive terminal application.
+                It runs over your SSH session — no browser or HTTP needed.
+          ============================================================

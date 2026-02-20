@@ -1,0 +1,11 @@
+# inventory.ini.example
+# Copy this file to inventory.ini and replace the placeholder IP with the
+# public IP from `terraform output public_ip`.
+#
+# One-liner to do both at once (run from the terraform/ directory):
+#   echo "[tnz_host]" > ../ansible/inventory.ini
+#   terraform output -raw public_ip >> ../ansible/inventory.ini
+
+[tnz_host]
+# Replace with your actual EC2 public IP:
+1.2.3.4
