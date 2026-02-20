@@ -1,15 +1,17 @@
 # terraform.tfvars.example
-# Copy this file to terraform.tfvars and fill in your values.
-# Do NOT commit terraform.tfvars to version control if it contains sensitive data.
+#
+# The SSH key pair is generated automatically by Terraform — no key_pair_name needed.
+# AWS credentials come from the AWS CLI profile (aws configure).
+#
+# The only variables you may want to override are:
+#
+#   export TF_VAR_admin_cidr="203.0.113.5/32"   # your IP; deploy.sh auto-detects if unset
+#   export TF_VAR_instance_type="t3.micro"       # optional, this is the default
+#   export TF_VAR_aws_region="us-east-1"         # optional, falls back to CLI profile region
+#
+# If you prefer a tfvars file over env vars, copy this to terraform.tfvars.
+# Do NOT commit terraform.tfvars to version control.
 
-aws_region    = "us-east-1"
-
-# Name of an existing EC2 key pair in your AWS account
-key_pair_name = "my-key-pair"
-
-# Restrict to your IP for security: e.g. "203.0.113.5/32"
-# Leaving as 0.0.0.0/0 opens SSH to the entire internet — acceptable for
-# short-lived admin sessions, but not recommended long-term.
-admin_cidr    = "0.0.0.0/0"
-
+admin_cidr    = "0.0.0.0/0"    # replace with your IP: e.g. "203.0.113.5/32"
 instance_type = "t3.micro"
+aws_region    = "us-east-1"

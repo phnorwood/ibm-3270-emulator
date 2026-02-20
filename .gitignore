@@ -1,0 +1,13 @@
+# Generated SSH private keys (written by Terraform's local_sensitive_file)
+terraform/.keys/
+
+# Terraform state and working files — contain secrets (private keys in state)
+terraform/.terraform/
+terraform/.terraform.lock.hcl
+terraform/terraform.tfstate
+terraform/terraform.tfstate.backup
+terraform/tfplan
+terraform/*.tfvars
+
+# Ansible generated inventory (written by deploy.sh from Terraform output)
+ansible/inventory.ini
